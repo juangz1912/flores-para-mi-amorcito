@@ -191,20 +191,32 @@ h1 {
 
 #foto.visible { opacity: 1; }
 
+#yt-musica {
+  position: fixed;
+  width: 1px;
+  height: 1px;
+  left: -4px;
+  bottom: 0;
+  border: 0;
+  opacity: 0.01;
+  pointer-events: none;
+  z-index: 0;
+}
+
 #sonido {
   position: fixed;
   z-index: 4;
-  right: max(14px, env(safe-area-inset-right));
-  bottom: max(14px, env(safe-area-inset-bottom));
-  padding: 8px 12px;
-  border-radius: 999px;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 50%;
   border: 1px solid rgba(244, 239, 228, 0.45);
-  background: rgba(0, 0, 0, 0.45);
+  background: rgba(0, 0, 0, 0.55);
   color: var(--papel);
-  font-family: var(--mono);
-  font-size: 0.68rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  font-size: 1.05rem;
+  line-height: 1;
   cursor: pointer;
 }
 

@@ -25,7 +25,7 @@ Solo `js/config.js`. Ahí está:
 - `aniversario` — la frase fija. Se usa donde escribas `{aniversario}`.
 - `mensaje` — la carta. Se escribe sola en su escena. Un toque la termina.
 - `fotos` — la lista de la galería, en `assets/fotos/`. `ascii: true` dibuja esa foto con caracteres antes de mostrarla.
-- `cancion` — un archivo `mp3` u `ogg` en esta misma carpeta. Aparece un botón: el navegador no deja que la música arranque sola.
+- `cancion` — la música de fondo. `youtubeId` es el video; `respaldo` se usa si ese no suena. Arranca con el primer toque. El botón ♪ pausa y sigue.
 - `escenas` — los mensajes. `\n` dentro del título baja de línea. `ramo` puede ser `lirios`, `rosas`, `tulipanes`, `girasoles` o `corazon`. `tipo: "carta"` y `tipo: "recuerdos"` son la lectura y las fotos.
 
 No quites las comas ni las comillas. Si la página se queda negra, el aviso de abajo suele decir qué falló.

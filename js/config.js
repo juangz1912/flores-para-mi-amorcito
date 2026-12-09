@@ -23,9 +23,14 @@ var CONFIG = {
   // La carta espera a terminar de escribirse y luego usa su propio tiempo.
   segundosPorEscena: 12,
 
-  // Canción opcional, en mp3 u ogg, junto a index.html.
-  // Ejemplo: "cancion.mp3". El navegador pide un toque para que suene.
-  cancion: "",
+  // Música de fondo, por el reproductor de YouTube (sin archivos ni scripts externos).
+  // Cambia youtubeId si quieres otra canción. respaldo se usa si esa no se puede reproducir.
+  // El celular no deja que suene sola: arranca con el primer toque. volumenCancion va de 0 a 1.
+  cancion: {
+    titulo: "Out of My Mind — Ye",
+    youtubeId: "mimgWuGJKqE",
+    respaldo: "xJy1bCLx_Kc"
+  },
   volumenCancion: 0.55,
 
   mensaje: "Mi amorcito, felices meses. Aunque ya van 11 meses que estamos a distancia, quiero que sepas que mi amor por ti sigue intacto. Espero que logremos seguir creciendo juntos y mejorar este equipo con mucho amor. Ya casi vuelves, y espero que todas tus metas se cumplan y se hagan realidad.",

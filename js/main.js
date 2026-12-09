@@ -601,29 +601,154 @@
     construirGaleria();
   }
 
+  function idYoutube(valor) {
+    var s = String(valor || "").trim();
+    return /^[A-Za-z0-9_-]{11}$/.test(s) ? s : "";
+  }
+
   function prepararSonido() {
-    if (!configurado(CONFIG.cancion, "CANCION")) return;
+    var datos = CONFIG.cancion;
+    var idPrincipal = datos && typeof datos === "object" ? idYoutube(datos.youtubeId) : "";
+    var idRespaldo = datos && typeof datos === "object" ? idYoutube(datos.respaldo) : "";
+    if (!idPrincipal) return;
+    var iframe = document.getElementById("yt-musica");
+    var idActual = idPrincipal;
+    var intentoRespaldo = false;
+    var lista = false;
+    var quiereSonar = false;
+    var musicaPedida = false;
+    var avisoListo = 0;
+
     botonSonido.hidden = false;
+    botonSonido.setAttribute("aria-label", (datos.titulo || "Música") + ". Pausar o reanudar");
+
+    function volumen() {
+      var v = Number(CONFIG.volumenCancion);
+      if (isNaN(v)) v = 0.55;
+      return Math.round(Math.max(0, Math.min(1, v)) * 100);
+    }
+
+    function urlDe(id) {
+      var q = [
+        "enablejsapi=1",
+        "loop=1",
+        "playlist=" + id,
+        "rel=0",
+        "modestbranding=1",
+        "playsinline=1",
+        "controls=0",
+        "disablekb=1",
+        "fs=0"
+      ];
+      if (location.protocol === "http:" || location.protocol === "https:") {
+        q.push("origin=" + encodeURIComponent(location.origin));
+      }
+      return "https://www.youtube-nocookie.com/embed/" + id + "?" + q.join("&");
+    }
+
+    function orden(func, args) {
+      if (!iframe.contentWindow) return;
+      iframe.contentWindow.postMessage(JSON.stringify({
+        event: "command",
+        func: func,
+        args: args || []
+      }), "https://www.youtube-nocookie.com");
+    }
+
+    function marcar(activo) {
+      botonSonido.classList.toggle("encendido", activo);
+      botonSonido.setAttribute("aria-pressed", activo ? "true" : "false");
+    }
+
+    function escuchar() {
+      if (!iframe.contentWindow) return;
+      iframe.contentWindow.postMessage(JSON.stringify({
+        event: "listening",
+        id: iframe.id,
+        channel: "widget"
+      }), "https://www.youtube-nocookie.com");
+    }
+
+    function usarRespaldo() {
+      if (intentoRespaldo || !idRespaldo || idRespaldo === idActual) return;
+      intentoRespaldo = true;
+      idActual = idRespaldo;
+      montar(idActual);
+    }
+
+    function montar(id) {
+      lista = false;
+      clearTimeout(avisoListo);
+      iframe.src = urlDe(id);
+      avisoListo = setTimeout(function () {
+        if (!lista) usarRespaldo();
+      }, 8000);
+    }
+
+    function arrancarMusica() {
+      if (musicaPedida) return;
+      musicaPedida = true;
+      quiereSonar = true;
+      montar(idActual);
+    }
+
+    iframe.addEventListener("load", escuchar);
+
+    window.addEventListener("message", function (e) {
+      if (!e.origin || e.origin.indexOf("youtube") === -1) return;
+      var data = e.data;
+      if (typeof data === "string") {
+        try { data = JSON.parse(data); } catch (err) { return; }
+      }
+      if (!data || !data.event) return;
+      if (data.event === "onReady") {
+        lista = true;
+        clearTimeout(avisoListo);
+        orden("setVolume", [volumen()]);
+        if (quiereSonar) {
+          orden("playVideo", []);
+          marcar(true);
+        }
+      } else if (data.event === "onError") {
+        usarRespaldo();
+      } else if (data.event === "infoDelivery" && data.info && typeof data.info.playerState === "number") {
+        var estado = data.info.playerState;
+        if (estado === 1) marcar(true);
+        if (estado === 2) marcar(false);
+        if (estado === 0 && quiereSonar) {
+          orden("seekTo", [0, true]);
+          orden("playVideo", []);
+        }
+      }
+    });
+
     botonSonido.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
     botonSonido.addEventListener("pointerup", function (e) {
       e.stopPropagation();
-      if (!audio) {
-        audio = new Audio(CONFIG.cancion);
-        audio.loop = true;
-        var vol = Number(CONFIG.volumenCancion);
-        audio.volume = isNaN(vol) ? 0.55 : Math.max(0, Math.min(1, vol));
+      if (!musicaPedida) {
+        arrancarMusica();
+        return;
       }
-      if (audio.paused) {
-        audio.play().then(function () {
-          botonSonido.classList.add("encendido");
-          botonSonido.textContent = "Pausa";
-        }).catch(function () {
-          botonSonido.textContent = "No se pudo";
-        });
+      if (quiereSonar) {
+        quiereSonar = false;
+        orden("pauseVideo", []);
+        marcar(false);
       } else {
-        audio.pause();
-        botonSonido.classList.remove("encendido");
-        botonSonido.textContent = "Escuchar";
+        quiereSonar = true;
+        orden("playVideo", []);
+        orden("setVolume", [volumen()]);
+        marcar(true);
+      }
+    });
+
+    window.addEventListener("pointerup", function (e) {
+      if (e.target.closest && e.target.closest("#sonido")) return;
+      arrancarMusica();
+    }, true);
+
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowRight" || e.key === "ArrowLeft" || e.key === " " || e.key === "Enter") {
+        arrancarMusica();
       }
     });
   }
