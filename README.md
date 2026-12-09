@@ -21,12 +21,13 @@ Y entrar a [http://127.0.0.1:8000](http://127.0.0.1:8000).
 Solo `js/config.js`. Ahí está:
 
 - `nombreDeElla` — escríbelo como en medio de una frase (`mi amorcito`). La página pone la mayúscula si va al inicio. `{nombre}` se reemplaza solo.
-- `fechaInicio` — el día en que empezaron, `2024-10-12`. El 12 de diciembre de 2026 el contador dice `2 años y 2 meses`.
+- `fechaInicio` — el día en que empezaron, `2024-10-12`. El contador de abajo suma años, meses, días, horas, minutos y segundos, y se mueve cada segundo.
 - `aniversario` — la frase fija. Se usa donde escribas `{aniversario}`.
+- `fraseFinal` — el texto que arman los caracteres en la última escena. `{nombre}` se reemplaza solo.
 - `mensaje` — la carta. Se escribe sola en su escena. Un toque la termina.
-- `fotos` — la lista de la galería, en `assets/fotos/`. `ascii: true` dibuja esa foto con caracteres antes de mostrarla.
+- `fotos` — la lista de la galería, en `assets/fotos/`. Cada foto entra hecha de caracteres y se disuelve en la imagen.
 - `cancion` — la música de fondo. `youtubeId` es el video; `respaldo` se usa si ese no suena. Arranca con el primer toque. El botón ♪ pausa y sigue.
-- `escenas` — los mensajes. `\n` dentro del título baja de línea. `ramo` puede ser `lirios`, `rosas`, `tulipanes`, `girasoles` o `corazon`. `tipo: "carta"` y `tipo: "recuerdos"` son la lectura y las fotos.
+- `escenas` — los mensajes. `\n` dentro del título baja de línea. `ramo` puede ser `lirios`, `rosas`, `tulipanes`, `girasoles` o `corazon`. `tipo: "carta"` es la lectura, `tipo: "recuerdos"` las fotos y `tipo: "frase"` la frase final.
 
 No quites las comas ni las comillas. Si la página se queda negra, el aviso de abajo suele decir qué falló.
 

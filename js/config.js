@@ -33,6 +33,10 @@ var CONFIG = {
   },
   volumenCancion: 0.55,
 
+  // Última escena: los caracteres se juntan hasta formar esta frase.
+  // {nombre} se escribe en minúscula en medio de la oración.
+  fraseFinal: "Te amo, {nombre}",
+
   mensaje: "Mi amorcito, felices meses. Aunque ya van 11 meses que estamos a distancia, quiero que sepas que mi amor por ti sigue intacto. Espero que logremos seguir creciendo juntos y mejorar este equipo con mucho amor. Ya casi vuelves, y espero que todas tus metas se cumplan y se hagan realidad.",
 
   /* Fotos ya reducidas, en assets/fotos/.
@@ -99,6 +103,13 @@ var CONFIG = {
       titulo: "Esto no se lo llevó\nla distancia",
       subtitulo: "",
       segundos: 16
+    },
+    {
+      tipo: "frase",
+      encima: "",
+      titulo: "",
+      subtitulo: "",
+      segundos: 18
     }
   ]
 };
