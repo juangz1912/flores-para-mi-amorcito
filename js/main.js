@@ -36,8 +36,11 @@
   var subEl = document.getElementById("subtitulo");
   var contadorEl = document.getElementById("contador");
   var pista = document.getElementById("pista");
-  var foto = document.getElementById("foto");
+  var cartaEl = document.getElementById("carta");
+  var galeriaEl = document.getElementById("galeria");
   var botonSonido = document.getElementById("sonido");
+  var cartaReloj = 0;
+  var cartaLista = false;
   var puntosEl = document.getElementById("puntos");
 
   var nubes = [];
@@ -77,9 +80,14 @@
   }
 
   function rellenar(texto) {
-    return String(texto == null ? "" : texto)
-      .split("{nombre}").join(CONFIG.nombreDeElla || "")
-      .split("{aniversario}").join(CONFIG.aniversario || "");
+    var crudo = String(CONFIG.nombreDeElla || "").trim();
+    var minus = crudo ? crudo.charAt(0).toLowerCase() + crudo.slice(1) : "";
+    var mayus = minus ? minus.charAt(0).toUpperCase() + minus.slice(1) : "";
+    return String(texto == null ? "" : texto).replace(/\{nombre\}/g, function (_match, offset, src) {
+      var antes = src.slice(0, offset).replace(/\{aniversario\}/g, " ").replace(/\s+$/, "");
+      if (!antes || /[.!?…\n¿¡]$/.test(antes)) return mayus;
+      return minus;
+    }).split("{aniversario}").join(CONFIG.aniversario || "");
   }
 
   function ponerLineas(el, texto) {
@@ -144,7 +152,7 @@
     var partes = [];
     if (t.y > 0) partes.push(t.y + " " + plural(t.y, "año", "años"));
     if (t.mo > 0) partes.push(t.mo + " " + plural(t.mo, "mes", "meses"));
-    partes.push(t.d + " " + plural(t.d, "día", "días"));
+    if (t.d > 0 || (!t.y && !t.mo)) partes.push(t.d + " " + plural(t.d, "día", "días"));
     var base = partes.length < 2 ? partes[0] : partes.slice(0, -1).join(", ") + " y " + partes[partes.length - 1];
     function p(n) { return (n < 10 ? "0" : "") + n; }
     return base + "  ·  " + p(t.h) + ":" + p(t.mi) + ":" + p(t.s);
@@ -171,20 +179,134 @@
       if (i === indice) botones[i].setAttribute("aria-current", "true");
       else botones[i].removeAttribute("aria-current");
     }
-    if (fotoOk && escena.mostrarFoto) {
-      foto.hidden = false;
-      foto.classList.add("visible");
-      colocarFoto();
-    } else {
-      foto.classList.remove("visible");
+    presentarEscena(escena);
+  }
+
+  function detenerCarta() {
+    clearInterval(cartaReloj);
+    cartaEl.classList.remove("escribiendo");
+  }
+
+  function terminarCarta() {
+    detenerCarta();
+    cartaEl.textContent = CONFIG.mensaje || "";
+    cartaLista = true;
+    programar();
+  }
+
+  function escribirCarta() {
+    var full = String(CONFIG.mensaje || "");
+    var i = 0;
+    cartaLista = false;
+    cartaEl.textContent = "";
+    cartaEl.classList.add("escribiendo");
+    clearInterval(cartaReloj);
+    cartaReloj = setInterval(function () {
+      i += 1;
+      cartaEl.textContent = full.slice(0, i);
+      if (i >= full.length) terminarCarta();
+    }, reducir ? 6 : 18);
+  }
+
+  function dibujarAscii(img, canvas) {
+    var cols = 40;
+    var rows = 54;
+    var off = document.createElement("canvas");
+    off.width = cols;
+    off.height = rows;
+    var octx = off.getContext("2d");
+    octx.drawImage(img, 0, 0, cols, rows);
+    var data = octx.getImageData(0, 0, cols, rows).data;
+    var cw = 8;
+    var ch = 11;
+    canvas.width = cols * cw;
+    canvas.height = rows * ch;
+    var g = canvas.getContext("2d");
+    g.fillStyle = "#14110e";
+    g.fillRect(0, 0, canvas.width, canvas.height);
+    g.font = "11px ui-monospace, Menlo, Consolas, monospace";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    var rampa = [" ", ".", ":", "+", "*", "x", "#", "@"];
+    for (var y = 0; y < rows; y++) {
+      for (var x = 0; x < cols; x++) {
+        var p = (y * cols + x) * 4;
+        var r = data[p];
+        var gg = data[p + 1];
+        var b = data[p + 2];
+        var luz = (0.2126 * r + 0.7152 * gg + 0.0722 * b) / 255;
+        var signo = rampa[Math.max(0, Math.min(rampa.length - 1, Math.round(luz * (rampa.length - 1))))];
+        if (signo === " ") continue;
+        g.fillStyle = "rgb(" + r + "," + gg + "," + b + ")";
+        g.fillText(signo, x * cw + cw / 2, y * ch + ch / 2);
+      }
     }
   }
 
-  function colocarFoto() {
-    var copyR = copy.getBoundingClientRect();
-    var footR = document.querySelector(".foot").getBoundingClientRect();
-    var y = (copyR.bottom + footR.top) / 2 + 8;
-    foto.style.top = y + "px";
+  function revelarFotos() {
+    var figs = galeriaEl.querySelectorAll(".polaroid");
+    for (var i = 0; i < figs.length; i++) figs[i].classList.add("revelada");
+  }
+
+  function presentarEscena(escena) {
+    document.body.classList.remove("escena-carta", "escena-fotos");
+    cartaEl.hidden = true;
+    galeriaEl.hidden = true;
+    cartaEl.classList.remove("visible");
+    galeriaEl.classList.remove("visible");
+    if (escena.tipo === "carta") {
+      document.body.classList.add("escena-carta");
+      cartaEl.hidden = false;
+      requestAnimationFrame(function () { cartaEl.classList.add("visible"); });
+      if (fijo || reducir) {
+        detenerCarta();
+        cartaEl.textContent = CONFIG.mensaje || "";
+        cartaLista = true;
+      } else if (!cartaLista) {
+        escribirCarta();
+      }
+    } else {
+      detenerCarta();
+      cartaLista = false;
+    }
+    if (escena.tipo === "recuerdos") {
+      document.body.classList.add("escena-fotos");
+      galeriaEl.hidden = false;
+      requestAnimationFrame(function () { galeriaEl.classList.add("visible"); });
+      clearTimeout(revelarFotos._t);
+      if (fijo || reducir) revelarFotos();
+      else revelarFotos._t = setTimeout(revelarFotos, 1100);
+    }
+  }
+
+  function construirGaleria() {
+    var fotos = CONFIG.fotos || [];
+    for (var i = 0; i < fotos.length; i++) {
+      var f = fotos[i];
+      var fig = document.createElement("figure");
+      fig.className = "polaroid";
+      fig.style.setProperty("--giro", f.giro || "0deg");
+      var marco = document.createElement("div");
+      marco.className = "marco";
+      var img = document.createElement("img");
+      img.alt = f.texto || "Foto";
+      if (f.ascii) {
+        var lienzo = document.createElement("canvas");
+        lienzo.setAttribute("aria-hidden", "true");
+        marco.appendChild(lienzo);
+        marco.appendChild(img);
+        img.addEventListener("load", function () { dibujarAscii(img, lienzo); });
+      } else {
+        marco.appendChild(img);
+        fig.classList.add("revelada");
+      }
+      img.src = f.src;
+      var cap = document.createElement("figcaption");
+      cap.textContent = f.texto || "";
+      fig.appendChild(marco);
+      fig.appendChild(cap);
+      galeriaEl.appendChild(fig);
+    }
   }
 
   function opcionesDe(escena) {
@@ -194,9 +316,13 @@
   function asegurar(i) {
     if (!nubes[i]) {
       var escena = CONFIG.escenas[i];
-      var nube = Flores.generar(escena.ramo, opcionesDe(escena));
-      if (!nube) throw new Error("Ramo desconocido: " + escena.ramo);
-      nubes[i] = nube;
+      if (escena.tipo === "carta" || escena.tipo === "recuerdos") {
+        nubes[i] = { puntos: [], margen: { minX: -1, maxX: 1, minY: -1, maxY: 1 } };
+      } else {
+        var nube = Flores.generar(escena.ramo, opcionesDe(escena));
+        if (!nube) throw new Error("Ramo desconocido: " + escena.ramo);
+        nubes[i] = nube;
+      }
     }
     return nubes[i];
   }
@@ -314,12 +440,13 @@
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     binDe(indice);
-    colocarFoto();
   }
 
   function programar() {
     clearTimeout(timer);
-    var s = Number(CONFIG.segundosPorEscena);
+    var escena = CONFIG.escenas[indice];
+    if (escena && escena.tipo === "carta" && !cartaLista) return;
+    var s = Number(escena && escena.segundos != null ? escena.segundos : CONFIG.segundosPorEscena);
     if (!s || fijo) return;
     timer = setTimeout(function () { irA(indice + 1); }, s * 1000);
   }
@@ -434,7 +561,12 @@
 
   function irA(dest) {
     if (fase === "disolver") return;
-    dest = (dest + CONFIG.escenas.length) % CONFIG.escenas.length;
+    var total = CONFIG.escenas.length;
+    dest = ((dest % total) + total) % total;
+    if (CONFIG.escenas[indice].tipo === "carta" && !cartaLista && dest === (indice + 1) % total) {
+      terminarCarta();
+      return;
+    }
     if (dest === indice && fase === "reposo") return;
     var now = performance.now();
     growCongelado = crecimiento(now);
@@ -466,23 +598,7 @@
   }
 
   function prepararFoto() {
-    if (!configurado(CONFIG.foto, "FOTO")) return;
-    foto.alt = CONFIG.nombreDeElla && CONFIG.nombreDeElla !== "NOMBRE_DE_ELLA"
-      ? "Foto de " + CONFIG.nombreDeElla
-      : "Foto";
-    foto.addEventListener("load", function () {
-      fotoOk = true;
-      if (CONFIG.escenas[indice].mostrarFoto) {
-        foto.hidden = false;
-        requestAnimationFrame(function () { foto.classList.add("visible"); });
-        colocarFoto();
-      }
-    });
-    foto.addEventListener("error", function () {
-      fotoOk = false;
-      foto.hidden = true;
-    });
-    foto.src = CONFIG.foto;
+    construirGaleria();
   }
 
   function prepararSonido() {
@@ -513,7 +629,8 @@
   }
 
   if (CONFIG.nombreDeElla && CONFIG.nombreDeElla !== "NOMBRE_DE_ELLA") {
-    document.title = "Para " + CONFIG.nombreDeElla;
+    var tal = String(CONFIG.nombreDeElla).trim();
+    document.title = "Para " + tal.charAt(0).toLowerCase() + tal.slice(1);
   }
 
   construirPuntos();

@@ -20,13 +20,13 @@ Y entrar a [http://127.0.0.1:8000](http://127.0.0.1:8000).
 
 Solo `js/config.js`. Ahí está:
 
-- `nombreDeElla` — cámbialo por su nombre. Donde veas `{nombre}` en los textos, se pone solo.
-- `fechaInicio` — el día en que empezaron, como `2024-10-08`. Si pones la hora, `2024-10-08T21:30`. Mientras siga diciendo `FECHA_INICIO`, no aparece el contador.
-- `aniversario` — la frase fija, por ejemplo `2 años y 2 meses`. Se usa donde escribas `{aniversario}`.
-- `segundosPorEscena` — cuánto descansa cada ramo antes de cambiar. `0` lo deja solo manual.
-- `foto` — el nombre de una imagen en esta misma carpeta, por ejemplo `foto.jpg`. Vacío si no quieres foto. Sale en la última escena.
+- `nombreDeElla` — escríbelo como en medio de una frase (`mi amorcito`). La página pone la mayúscula si va al inicio. `{nombre}` se reemplaza solo.
+- `fechaInicio` — el día en que empezaron, `2024-10-12`. El 12 de diciembre de 2026 el contador dice `2 años y 2 meses`.
+- `aniversario` — la frase fija. Se usa donde escribas `{aniversario}`.
+- `mensaje` — la carta. Se escribe sola en su escena. Un toque la termina.
+- `fotos` — la lista de la galería, en `assets/fotos/`. `ascii: true` dibuja esa foto con caracteres antes de mostrarla.
 - `cancion` — un archivo `mp3` u `ogg` en esta misma carpeta. Aparece un botón: el navegador no deja que la música arranque sola.
-- `escenas` — los cinco mensajes. Puedes reescribirlos. `\n` dentro del título baja de línea. `ramo` puede ser `lirios`, `rosas`, `tulipanes`, `girasoles` o `corazon`.
+- `escenas` — los mensajes. `\n` dentro del título baja de línea. `ramo` puede ser `lirios`, `rosas`, `tulipanes`, `girasoles` o `corazon`. `tipo: "carta"` y `tipo: "recuerdos"` son la lectura y las fotos.
 
 No quites las comas ni las comillas. Si la página se queda negra, el aviso de abajo suele decir qué falló.
 

@@ -3,83 +3,97 @@
    Cambia los textos entre comillas. No borres las comas.
    Si la página se queda en negro, suele faltar una coma
    o sobrar unas comillas.
+
+   {nombre} se escribe como en medio de una frase
+   ("mi amorcito"). Si va al inicio, la página pone la mayúscula.
+   {aniversario} se cambia por la frase de abajo.
    ============================================================ */
 
 var CONFIG = {
-  // El nombre de ella. Ejemplo: "Valentina"
-  nombreDeElla: "NOMBRE_DE_ELLA",
+  // Como lo dices en medio de una frase. Ejemplo: "mi amorcito"
+  nombreDeElla: "mi amorcito",
 
-  // El día en que empezaron, en formato AAAA-MM-DD.
-  // También puedes poner la hora: AAAA-MM-DDTHH:MM
-  // Ejemplo: "2024-10-08" o "2024-10-08T21:30"
-  // Déjalo como "FECHA_INICIO" si todavía no quieres el contador.
-  fechaInicio: "FECHA_INICIO",
+  // El día en que empezaron. 12 de octubre de 2024.
+  // El 12 de diciembre de 2026 cumple 2 años y 2 meses.
+  fechaInicio: "2024-10-12",
 
-  // La frase del aniversario. Aparece donde escribas {aniversario}.
   aniversario: "2 años y 2 meses",
 
   // Segundos que cada ramo permanece quieto antes de pasar al siguiente.
-  // No cuenta la animación de aparición. 0 = solo avanza al tocar.
+  // La carta espera a terminar de escribirse y luego usa su propio tiempo.
   segundosPorEscena: 12,
 
-  // Foto opcional, en la misma carpeta que index.html.
-  // Ejemplo: "foto.jpg"   Déjalo en "" si no quieres foto.
-  foto: "",
-
-  // Canción opcional, en mp3 u ogg, en la misma carpeta.
-  // Ejemplo: "cancion.mp3"   El navegador no deja que suene sola:
-  // aparecerá un botón para ponerla.
+  // Canción opcional, en mp3 u ogg, junto a index.html.
+  // Ejemplo: "cancion.mp3". El navegador pide un toque para que suene.
   cancion: "",
-
-  // Volumen de la canción, de 0 a 1.
   volumenCancion: 0.55,
 
-  /* Cada escena es un ramo y sus frases.
-     ramo puede ser: "lirios", "rosas", "tulipanes", "girasoles" o "corazon".
-     En los textos puedes usar {nombre} y {aniversario}.
-     Un \n dentro del título parte la frase en dos líneas.
-     mostrarContador: true enseña el tiempo juntos, si fechaInicio es válida.
-     mostrarFoto: true enseña la foto en el centro, si configuraste una. */
+  mensaje: "Mi amorcito, felices meses. Aunque ya van 11 meses que estamos a distancia, quiero que sepas que mi amor por ti sigue intacto. Espero que logremos seguir creciendo juntos y mejorar este equipo con mucho amor. Ya casi vuelves, y espero que todas tus metas se cumplan y se hagan realidad.",
+
+  /* Fotos ya reducidas, en assets/fotos/.
+     giro es la inclinación del polaroid.
+     ascii: true dibuja esa foto primero con caracteres
+     y después aparece la foto de verdad. */
+  fotos: [
+    { src: "assets/fotos/cena.jpg", texto: "La cena del crucero", giro: "-4deg" },
+    { src: "assets/fotos/cubierta.jpg", texto: "Atardecer en cubierta", giro: "3deg" },
+    { src: "assets/fotos/cartagena.jpg", texto: "Cartagena desde el barco", giro: "-2.5deg", ascii: true },
+    { src: "assets/fotos/picnic.jpg", texto: "Tu cumpleaños", giro: "3.5deg" }
+  ],
+
+  /* ramo: lirios, rosas, tulipanes, girasoles, corazon.
+     tipo "carta" es la lectura. tipo "recuerdos" son las fotos.
+     \n dentro del título baja de línea.
+     segundos, si está, reemplaza a segundosPorEscena en esa escena. */
   escenas: [
     {
       ramo: "lirios",
       encima: "",
       titulo: "¿Quién necesita flores\ncuando puedes programarlas?",
       subtitulo: "Para {nombre}",
-      mostrarContador: false,
-      mostrarFoto: false
+      mostrarContador: false
     },
     {
       ramo: "rosas",
-      encima: "hoy cumplimos",
+      encima: "desde el 12 de octubre",
       titulo: "{aniversario}",
-      subtitulo: "y pienso quedarme",
-      mostrarContador: true,
-      mostrarFoto: false
+      subtitulo: "aunque haya un mar en medio",
+      mostrarContador: true
     },
     {
       ramo: "tulipanes",
       encima: "",
-      titulo: "Gracias por quedarte",
-      subtitulo: "en los días buenos y en los otros",
-      mostrarContador: false,
-      mostrarFoto: false
+      titulo: "Once meses lejos",
+      subtitulo: "y sigues siendo mi lugar",
+      mostrarContador: false
     },
     {
       ramo: "girasoles",
       encima: "",
-      titulo: "Contigo, el tiempo\nse siente corto",
-      subtitulo: "y la vida, enorme",
-      mostrarContador: false,
-      mostrarFoto: false
+      titulo: "Ya casi vuelves",
+      subtitulo: "esta vez el abrazo se queda",
+      mostrarContador: false
     },
     {
       ramo: "corazon",
       encima: "",
       titulo: "Te quiero, {nombre}",
       subtitulo: "Felices {aniversario}",
-      mostrarContador: true,
-      mostrarFoto: true
+      mostrarContador: true
+    },
+    {
+      tipo: "carta",
+      encima: "léelo despacio",
+      titulo: "",
+      subtitulo: "",
+      segundos: 20
+    },
+    {
+      tipo: "recuerdos",
+      encima: "",
+      titulo: "Esto no se lo llevó\nla distancia",
+      subtitulo: "",
+      segundos: 16
     }
   ]
 };
