@@ -614,33 +614,31 @@
     var iframe = document.getElementById("yt-musica");
     var idActual = idPrincipal;
     var intentoRespaldo = false;
-    var lista = false;
+    var ready = false;
     var quiereSonar = false;
-    var musicaPedida = false;
+    var sonando = false;
+    var gestoUsado = false;
     var avisoListo = 0;
+    var escucharTimer = 0;
+    var reintentos = [];
 
     botonSonido.hidden = false;
     botonSonido.setAttribute("aria-label", (datos.titulo || "Música") + ". Pausar o reanudar");
-
-    function volumen() {
-      var v = Number(CONFIG.volumenCancion);
-      if (isNaN(v)) v = 0.55;
-      return Math.round(Math.max(0, Math.min(1, v)) * 100);
-    }
+    marcar(false);
 
     function urlDe(id) {
       var q = [
         "enablejsapi=1",
+        "playsinline=1",
         "loop=1",
         "playlist=" + id,
         "rel=0",
         "modestbranding=1",
-        "playsinline=1",
         "controls=0",
         "disablekb=1",
         "fs=0"
       ];
-      if (location.protocol === "http:" || location.protocol === "https:") {
+      if (location.origin && location.origin !== "null") {
         q.push("origin=" + encodeURIComponent(location.origin));
       }
       return "https://www.youtube-nocookie.com/embed/" + id + "?" + q.join("&");
@@ -652,21 +650,70 @@
         event: "command",
         func: func,
         args: args || []
-      }), "https://www.youtube-nocookie.com");
+      }), "*");
     }
 
     function marcar(activo) {
-      botonSonido.classList.toggle("encendido", activo);
-      botonSonido.setAttribute("aria-pressed", activo ? "true" : "false");
+      sonando = !!activo;
+      botonSonido.classList.toggle("encendido", sonando);
+      botonSonido.setAttribute("aria-pressed", sonando ? "true" : "false");
     }
 
     function escuchar() {
       if (!iframe.contentWindow) return;
       iframe.contentWindow.postMessage(JSON.stringify({
         event: "listening",
-        id: iframe.id,
-        channel: "widget"
-      }), "https://www.youtube-nocookie.com");
+        id: iframe.id
+      }), "*");
+    }
+
+    function empezarAEscuchar() {
+      clearInterval(escucharTimer);
+      escuchar();
+      escucharTimer = setInterval(function () {
+        if (ready) {
+          clearInterval(escucharTimer);
+          return;
+        }
+        escuchar();
+      }, 250);
+    }
+
+    function limpiarReintentos() {
+      for (var i = 0; i < reintentos.length; i++) clearTimeout(reintentos[i]);
+      reintentos = [];
+    }
+
+    function enviarPlay() {
+      orden("unMute", []);
+      orden("setVolume", [100]);
+      orden("playVideo", []);
+    }
+
+    function programarReintentos() {
+      limpiarReintentos();
+      [300, 1000].forEach(function (ms) {
+        reintentos.push(setTimeout(function () {
+          if (quiereSonar && !sonando) enviarPlay();
+        }, ms));
+      });
+    }
+
+    function pedirPlay() {
+      quiereSonar = true;
+      if (ready) enviarPlay();
+      programarReintentos();
+    }
+
+    function marcarListo() {
+      if (ready) return;
+      ready = true;
+      clearInterval(escucharTimer);
+      clearTimeout(avisoListo);
+      if (quiereSonar) {
+        enviarPlay();
+        programarReintentos();
+      }
     }
 
     function usarRespaldo() {
@@ -677,22 +724,34 @@
     }
 
     function montar(id) {
-      lista = false;
+      ready = false;
       clearTimeout(avisoListo);
       iframe.src = urlDe(id);
       avisoListo = setTimeout(function () {
-        if (!lista) usarRespaldo();
+        if (!ready) usarRespaldo();
       }, 8000);
     }
 
-    function arrancarMusica() {
-      if (musicaPedida) return;
-      musicaPedida = true;
-      quiereSonar = true;
-      montar(idActual);
+    function aplicarEstado(estado) {
+      if (estado === 1) {
+        marcar(true);
+        limpiarReintentos();
+      } else if (estado === 2) {
+        marcar(false);
+      } else if (estado === 0 && quiereSonar) {
+        orden("seekTo", [0, true]);
+        orden("playVideo", []);
+      }
     }
 
-    iframe.addEventListener("load", escuchar);
+    function alGesto(e) {
+      if (e.target && e.target.closest && e.target.closest("#sonido")) return;
+      if (gestoUsado && !(quiereSonar && !sonando)) return;
+      gestoUsado = true;
+      pedirPlay();
+    }
+
+    iframe.addEventListener("load", empezarAEscuchar);
 
     window.addEventListener("message", function (e) {
       if (!e.origin || e.origin.indexOf("youtube") === -1) return;
@@ -701,56 +760,48 @@
         try { data = JSON.parse(data); } catch (err) { return; }
       }
       if (!data || !data.event) return;
-      if (data.event === "onReady") {
-        lista = true;
-        clearTimeout(avisoListo);
-        orden("setVolume", [volumen()]);
-        if (quiereSonar) {
-          orden("playVideo", []);
-          marcar(true);
-        }
-      } else if (data.event === "onError") {
-        usarRespaldo();
-      } else if (data.event === "infoDelivery" && data.info && typeof data.info.playerState === "number") {
-        var estado = data.info.playerState;
-        if (estado === 1) marcar(true);
-        if (estado === 2) marcar(false);
-        if (estado === 0 && quiereSonar) {
-          orden("seekTo", [0, true]);
-          orden("playVideo", []);
-        }
+      if (data.event === "onReady" || data.event === "infoDelivery" || data.event === "onStateChange") {
+        marcarListo();
       }
-    });
-
-    botonSonido.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
-    botonSonido.addEventListener("pointerup", function (e) {
-      e.stopPropagation();
-      if (!musicaPedida) {
-        arrancarMusica();
+      if (data.event === "onError") {
+        usarRespaldo();
         return;
       }
-      if (quiereSonar) {
+      var estado = null;
+      if (data.event === "infoDelivery" && data.info && typeof data.info.playerState === "number") {
+        estado = data.info.playerState;
+      } else if (data.event === "onStateChange") {
+        estado = typeof data.info === "number" ? data.info : null;
+      }
+      if (estado !== null) aplicarEstado(estado);
+    });
+
+    botonSonido.addEventListener("pointerdown", function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      gestoUsado = true;
+      if (!quiereSonar || !sonando) pedirPlay();
+      else {
         quiereSonar = false;
+        limpiarReintentos();
         orden("pauseVideo", []);
         marcar(false);
-      } else {
-        quiereSonar = true;
-        orden("playVideo", []);
-        orden("setVolume", [volumen()]);
-        marcar(true);
       }
     });
-
-    window.addEventListener("pointerup", function (e) {
-      if (e.target.closest && e.target.closest("#sonido")) return;
-      arrancarMusica();
-    }, true);
-
-    document.addEventListener("keydown", function (e) {
-      if (e.key === "ArrowRight" || e.key === "ArrowLeft" || e.key === " " || e.key === "Enter") {
-        arrancarMusica();
-      }
+    botonSonido.addEventListener("pointerup", function (e) {
+      e.preventDefault();
+      e.stopPropagation();
     });
+    botonSonido.addEventListener("click", function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    });
+
+    window.addEventListener("pointerdown", alGesto, true);
+    window.addEventListener("touchend", alGesto, true);
+    window.addEventListener("click", alGesto, true);
+
+    montar(idActual);
   }
 
   if (CONFIG.nombreDeElla && CONFIG.nombreDeElla !== "NOMBRE_DE_ELLA") {
