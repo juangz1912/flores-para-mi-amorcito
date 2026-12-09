@@ -27,12 +27,12 @@ var Flores = (function () {
   };
 
   var SETS = [
-    ["@", "#", "%", "&", "8"],
-    ["#", "%", "@", "*", "O"],
-    ["*", "#", "+", "x", "O"],
-    ["*", "+", "#", "o", "x"],
-    ["*", "+", "o", "#", "x"],
-    ["+", "*", "o", "x", ":"]
+    ["@", "#", "%", "&"],
+    ["#", "%", "@", "8"],
+    ["#", "*", "O", "x"],
+    ["*", "+", "o", "x"],
+    ["+", "*", ":", "o"],
+    [".", ":", "+", "*"]
   ];
 
   var SEMILLAS = ["o", "@", "*", ".", "O", "+"];
@@ -101,9 +101,8 @@ var Flores = (function () {
   }
 
   function push(pts, x, y, z, pal, sombra, nacer, rng, ch) {
-    var j = rng() < 0.78 ? 0 : rng() < 0.5 ? -1 : 1;
+    var j = rng() < 0.86 ? 0 : rng() < 0.5 ? -1 : 1;
     var sh = clamp((sombra | 0) + j, 0, 5);
-    if (sombra >= 3) sh = Math.max(sombra - 1, sh);
     var salt = (rng() * 4096) | 0;
     pts.push({
       x: x,
@@ -147,12 +146,20 @@ var Flores = (function () {
   }
 
   function perfilLirio(u) {
-    var subir = Math.sin(Math.min(1, u * 2.2) * Math.PI * 0.5);
-    var panza = Math.sin(Math.PI * Math.pow(u, 0.85));
-    var punta = Math.pow(1 - u, 0.38);
-    var cuerpo = (0.18 * subir + 0.82 * panza) * (0.22 + 0.78 * punta);
-    var base = 0.16 * (1 - u);
-    return Math.max(cuerpo, base);
+    var panza = Math.sin(Math.PI * Math.pow(u, 0.7));
+    var punta = Math.pow(1 - u, 0.48);
+    var base = u < 0.16 ? 0.22 : 0;
+    return Math.max(base * (1 - u / 0.16), panza * punta);
+  }
+
+  function sombraPetalo(u, v, oscuro) {
+    var vena = Math.exp(-v * v * 10);
+    var luz = 0.18 + Math.pow(u, 0.75) * 0.7;
+    luz += Math.abs(v) * 0.16;
+    luz -= vena * 0.28;
+    if (u > 0.9) luz += 0.18;
+    if (oscuro) luz -= 0.12;
+    return clamp(Math.round(luz * 5), 0, 5);
   }
 
   function garganta(pal) {
@@ -187,9 +194,9 @@ var Flores = (function () {
       var alongY = Math.cos(ang);
       var acrossX = Math.cos(ang);
       var acrossY = -Math.sin(ang);
-      var len = externo ? 0.58 : 0.47;
-      var ancho = externo ? 0.27 : 0.19;
-      var reflex = externo ? 0.42 : 0.16;
+      var len = externo ? 0.66 : 0.52;
+      var ancho = externo ? 0.175 : 0.12;
+      var reflex = externo ? 0.18 : 0.06;
       var nu = pasos(len * sc);
       for (var i = 0; i <= nu; i++) {
         var u = i / nu;
@@ -204,32 +211,25 @@ var Flores = (function () {
           var xr = alongX * y + acrossX * x;
           var yr = alongY * y + acrossY * x;
           var pos = lugar(xr, yr, z);
-          var edge = Math.abs(v);
-          var sombra = 4;
-          if (edge > 0.82) sombra = 5;
-          if (edge < 0.12 && u > 0.2 && u < 0.84) sombra = 3;
-          if (u > 0.9) sombra = 5;
-          if (!externo) sombra = Math.max(2, sombra - 1);
-          var pal = u < 0.14 ? garganta(spec.pal) : spec.pal;
-          if (u < 0.14 && pal === spec.pal) sombra = 2;
+          var pal = u < 0.12 ? garganta(spec.pal) : spec.pal;
+          var sombra = sombraPetalo(u, v, !externo);
+          if (u < 0.12 && pal === spec.pal) sombra = Math.max(0, sombra - 1);
           var nacer = 0.4 + (externo ? 0.05 : 0) + u * 0.5;
           push(pts, pos.x, pos.y, pos.z, pal, sombra, nacer, rng);
         }
       }
     }
 
-    addDisco(pts, lugar, 0, 0, 0.1, 0.07, garganta(spec.pal), 2, 0.72, rng, 1);
-
     for (var s = 0; s < 6; s++) {
-      var a = (s / 6) * Math.PI * 2 + 0.32;
-      var pasosFil = pasos(0.16 * sc);
+      var a = (s / 6) * Math.PI * 2 + 0.28;
+      var pasosFil = pasos(0.2 * sc);
       for (var t = 0; t <= pasosFil; t++) {
         var q = t / pasosFil;
-        var rad = 0.018 + q * 0.055;
-        var posF = lugar(Math.cos(a) * rad, Math.sin(a) * rad, 0.12 + q * 0.12);
-        push(pts, posF.x, posF.y, posF.z, "anther", q > 0.72 ? 1 : 3, 0.8 + q * 0.18, rng, q > 0.8 ? "@" : "+");
+        var rad = 0.012 + q * 0.1;
+        var posF = lugar(Math.cos(a) * rad, Math.sin(a) * rad, 0.1 + q * 0.14);
+        push(pts, posF.x, posF.y, posF.z, "anther", q > 0.65 ? 0 : 2, 0.82 + q * 0.14, rng, q > 0.72 ? "@" : "+");
       }
-      addDisco(pts, lugar, Math.cos(a) * 0.08, Math.sin(a) * 0.08, 0.25, 0.02, "anther", 1, 0.92, rng, 1);
+      addDisco(pts, lugar, Math.cos(a) * 0.115, Math.sin(a) * 0.115, 0.26, 0.028, "anther", 0, 0.94, rng, 1);
     }
 
     var pasosP = pasos(0.16 * sc);
@@ -265,7 +265,7 @@ var Flores = (function () {
     var lugar = transformar(spec);
     var sc = spec.s || 1;
     var capas = [
-      { n: 7, rad: 0.2, rx: 0.155, ry: 0.2, z: 0.0, sh: 3 },
+      { n: 9, rad: 0.18, rx: 0.17, ry: 0.19, z: 0.0, sh: 3 },
       { n: 6, rad: 0.12, rx: 0.13, ry: 0.16, z: 0.06, sh: 3 },
       { n: 5, rad: 0.06, rx: 0.1, ry: 0.12, z: 0.11, sh: 2 },
       { n: 4, rad: 0.02, rx: 0.07, ry: 0.08, z: 0.16, sh: 1 }
@@ -292,9 +292,10 @@ var Flores = (function () {
             var z = L.z + (1 - borde) * 0.04 - borde * 0.05;
             var pos = lugar(x, y, z);
             var sombra = L.sh;
-            if (borde > 0.72) sombra += 2;
-            else if (borde > 0.45) sombra += 1;
-            if (u < -0.35) sombra -= 1;
+            if (borde > 0.62) sombra += 2;
+            else if (borde > 0.35) sombra += 1;
+            if (u < -0.25) sombra -= 2;
+            if (li >= 2) sombra -= 1;
             var nacer = 0.36 + li * 0.1 + (u + 1) * 0.08;
             push(pts, pos.x, pos.y, pos.z, spec.pal, sombra, nacer, rng);
           }
@@ -340,9 +341,9 @@ var Flores = (function () {
           var z = -xLocal * s + zLocal * c;
           var pos = lugar(x, y, z);
           var edge = Math.abs(v);
-          var sombra = 2 + Math.round(luz * 2);
-          if (edge > 0.75) sombra += 1;
-          if (u > 0.88) sombra += 1;
+          var sombra = 1 + Math.round(u * 3 + luz);
+          if (edge > 0.72) sombra += 1;
+          if (u < 0.18) sombra -= 1;
           var pal = u < 0.08 ? "leaf" : spec.pal;
           push(pts, pos.x, pos.y, pos.z, pal, sombra, 0.38 + u * 0.55, rng);
         }
@@ -361,14 +362,14 @@ var Flores = (function () {
       var a = i * dorado;
       var pos = lugar(Math.cos(a) * r, Math.sin(a) * r, 0.06);
       var t = r / R;
-      var pal = i % 8 === 0 || t < 0.16 ? "seed" : "seed2";
-      var sombra = t > 0.78 ? 4 : t > 0.45 ? 3 : 2;
+      var pal = i % 7 === 0 || t < 0.22 ? "seed" : "seed2";
+      var sombra = t < 0.25 ? 0 : t < 0.6 ? 1 : 2;
       push(pts, pos.x, pos.y, pos.z, pal, sombra, 0.5 + t * 0.25, rng, SEMILLAS[i % 4]);
     }
 
     var capas = [
-      { n: 28, largo: 0.5, ancho: 0.075, z: 0, rot: 0 },
-      { n: 24, largo: 0.4, ancho: 0.06, z: 0.05, rot: 0.13 }
+      { n: 21, largo: 0.52, ancho: 0.055, z: 0, rot: 0 },
+      { n: 16, largo: 0.38, ancho: 0.042, z: 0.05, rot: 0.16 }
     ];
     for (var li = 0; li < capas.length; li++) {
       var L = capas[li];
@@ -382,12 +383,13 @@ var Flores = (function () {
           var nv = Math.max(2, pasos(half * 2 * sc));
           for (var jj = 0; jj <= nv; jj++) {
             var v = (jj / nv) * 2 - 1;
-            var along = R * 0.9 + u * L.largo;
+            var along = R * 1.02 + u * L.largo;
             var across = v * half;
             var posP = lugar(along * ca - across * sa, along * sa + across * ca, L.z + (1 - Math.abs(v)) * 0.03);
             var edge = Math.abs(v);
-            var sombra = u < 0.18 ? 2 : u > 0.78 ? 5 : 3;
-            if (edge > 0.7) sombra = Math.min(5, sombra + 1);
+            var sombra = u < 0.2 ? 2 : u > 0.72 ? 5 : 4;
+            if (edge > 0.75) sombra = Math.min(5, sombra + 1);
+            if (edge < 0.2) sombra = Math.max(1, sombra - 1);
             push(pts, posP.x, posP.y, posP.z, spec.pal || "gold", sombra, 0.32 + u * 0.45, rng);
           }
         }
@@ -477,7 +479,7 @@ var Flores = (function () {
         x: f.x * 0.42 + separacion,
         y: (desde.y + hasta.y) * 0.5
       };
-      addTallo(pts, desde, hasta, { ctrl: ctrl, thick: f.stem || 0.024, z: 0.04 }, rng);
+      addTallo(pts, desde, hasta, { ctrl: ctrl, thick: f.stem || 0.02, z: f.zStem != null ? f.zStem : 0.12 }, rng);
     }
   }
 
@@ -501,40 +503,34 @@ var Flores = (function () {
   }
 
   function addFlorChica(pts, spec, rng) {
-    var R = 0.062 * (spec.s || 1);
-    var petals = 5;
+    var R = 0.052 * (spec.s || 1);
     var pal = spec.pal || "pink";
-    for (var p = 0; p < petals; p++) {
-      var ang = (spec.rot || 0) + (p / petals) * Math.PI * 2;
-      var cx = spec.x + Math.cos(ang) * R * 0.62;
-      var cy = spec.y + Math.sin(ang) * R * 0.62;
-      var n = Math.max(2, pasos(R * 1.5));
+    var z0 = spec.z || 0.3;
+    var nacer = spec.b == null ? 0.55 : spec.b;
+    for (var p = 0; p < 5; p++) {
+      var ang = (spec.rot || 0) + (p / 5) * Math.PI * 2;
+      var cx = spec.x + Math.cos(ang) * R * 0.78;
+      var cy = spec.y + Math.sin(ang) * R * 0.78;
+      var pr = R * 0.46;
+      var n = Math.max(2, pasos(pr * 2));
       for (var i = 0; i <= n; i++) {
         for (var j = 0; j <= n; j++) {
           var u = (i / n) * 2 - 1;
           var v = (j / n) * 2 - 1;
-          if (u * u + v * v > 1) continue;
-          var edge = u * u + v * v;
-          push(
-            pts,
-            cx + u * R * 0.78,
-            cy + v * R * 0.78,
-            (spec.z || 0.3) + (1 - edge) * 0.01,
-            pal,
-            edge > 0.62 ? 4 : 3,
-            spec.b == null ? 0.55 : spec.b,
-            rng
-          );
+          var e = u * u + v * v;
+          if (e > 1) continue;
+          push(pts, cx + u * pr, cy + v * pr, z0, pal, e > 0.5 ? 5 : 3, nacer, rng);
         }
       }
     }
-    var cN = Math.max(2, pasos(R));
+    var cr = R * 0.26;
+    var cN = Math.max(2, pasos(cr * 2));
     for (var a = 0; a <= cN; a++) {
       for (var b = 0; b <= cN; b++) {
         var u2 = (a / cN) * 2 - 1;
         var v2 = (b / cN) * 2 - 1;
         if (u2 * u2 + v2 * v2 > 1) continue;
-        push(pts, spec.x + u2 * R * 0.34, spec.y + v2 * R * 0.34, (spec.z || 0.3) + 0.03, "gold", 4, spec.b == null ? 0.7 : spec.b + 0.1, rng, "*");
+        push(pts, spec.x + u2 * cr, spec.y + v2 * cr, z0 + 0.04, "gold", 1, nacer + 0.08, rng, "@");
       }
     }
   }
@@ -549,30 +545,36 @@ var Flores = (function () {
   function escenaLirios(rng) {
     var pts = [];
     var flores = [
-      { x: -0.72, y: 0.08, s: 0.52, yaw: -0.55, pitch: 0.22, roll: 0.35, pal: "lemon", z: 0.04 },
-      { x: 0.76, y: 0.1, s: 0.5, yaw: 0.58, pitch: 0.18, roll: -0.4, pal: "gold", z: 0.05 },
-      { x: -0.38, y: 0.38, s: 0.64, yaw: -0.22, pitch: 0.1, roll: 0.55, pal: "pink", z: 0.18 },
-      { x: 0.42, y: 0.36, s: 0.6, yaw: 0.3, pitch: 0.08, roll: -0.35, pal: "magenta", z: 0.2 },
-      { x: 0.04, y: 0.16, s: 0.88, yaw: 0.03, pitch: -0.05, roll: 0.12, pal: "red", z: 0.38 },
-      { x: 0.52, y: -0.18, s: 0.54, yaw: 0.36, pitch: 0.06, roll: 0.8, pal: "crimson", z: 0.44 },
-      { x: -0.46, y: -0.12, s: 0.58, yaw: -0.28, pitch: 0.05, roll: -0.15, pal: "lavender", z: 0.42 },
-      { x: 0.02, y: -0.36, s: 0.92, yaw: -0.02, pitch: 0.08, roll: 0.02, pal: "cream", z: 0.66 }
+      { x: -0.88, y: 0.12, s: 0.52, yaw: -0.16, pitch: 0.04, roll: 0.1, pal: "lemon", z: 0.05 },
+      { x: 0.9, y: 0.08, s: 0.5, yaw: 0.18, pitch: 0.04, roll: -0.12, pal: "gold", z: 0.06 },
+      { x: -0.62, y: 0.78, s: 0.48, yaw: -0.08, pitch: 0.03, roll: 0.28, pal: "pink", z: 0.14 },
+      { x: 0.66, y: 0.74, s: 0.46, yaw: 0.1, pitch: 0.02, roll: -0.22, pal: "magenta", z: 0.16 },
+      { x: 0.02, y: 0.38, s: 0.7, yaw: 0, pitch: 0, roll: 0.04, pal: "red", z: 0.38 },
+      { x: -0.62, y: -0.28, s: 0.5, yaw: -0.06, pitch: 0, roll: 0.38, pal: "lavender", z: 0.42 },
+      { x: 0.68, y: -0.32, s: 0.46, yaw: 0.08, pitch: 0, roll: 0.16, pal: "crimson", z: 0.44 },
+      { x: 0.02, y: -0.72, s: 0.72, yaw: 0, pitch: 0.02, roll: 0, pal: "cream", z: 0.66 }
     ];
     for (var i = 0; i < flores.length; i++) addLirio(pts, flores[i], rng);
-    addCapullo(pts, { x: -0.62, y: 0.52, s: 0.55, yaw: -0.25, pitch: -0.7, roll: 0.2, pal: "pink", z: 0.22 }, rng);
-    addCapullo(pts, { x: 0.7, y: 0.5, s: 0.5, yaw: 0.3, pitch: -0.6, roll: -0.2, pal: "red", z: 0.22 }, rng);
-    addTallos(pts, flores, rng, -1.02, 0.02);
+    addTallos(pts, flores.map(function (f) {
+      return { x: f.x, y: f.y - f.s * 0.38, stem: 0.015, zStem: 0.18 };
+    }), rng, -1.15, 0);
+    for (var m = -2; m <= 2; m++) {
+      addTallo(pts, { x: m * 0.028, y: -1.22 }, { x: m * 0.012, y: -0.95 }, {
+        ctrl: { x: m * 0.018, y: -1.08 },
+        thick: 0.016,
+        z: 0.72
+      }, rng);
+    }
     abanico(pts, rng, {
       x: 0,
-      y: -0.86,
+      y: -1.12,
       hojas: [
-        { ang: Math.PI * 0.98, len: 0.48, wid: 0.09, curve: 0.1, pal: "leaf", z: 0.5 },
-        { ang: Math.PI * 0.8, len: 0.62, wid: 0.1, curve: 0.08, pal: "leaf2", z: 0.58 },
-        { ang: Math.PI * 0.66, len: 0.5, wid: 0.08, curve: -0.04, pal: "leaf", z: 0.78 },
-        { ang: Math.PI * 0.5, len: 0.36, wid: 0.07, curve: 0.02, pal: "leaf3", z: 0.88 },
-        { ang: Math.PI * 0.34, len: 0.46, wid: 0.08, curve: 0.04, pal: "leaf", z: 0.8 },
-        { ang: Math.PI * 0.18, len: 0.6, wid: 0.1, curve: -0.08, pal: "leaf2", z: 0.56 },
-        { ang: Math.PI * 0.04, len: 0.42, wid: 0.075, curve: -0.1, pal: "leaf3", z: 0.48 }
+        { ang: Math.PI * 1.02, len: 0.5, wid: 0.05, curve: 0.06, pal: "leaf", z: 0.3 },
+        { ang: Math.PI * 0.82, len: 0.62, wid: 0.055, curve: 0.04, pal: "leaf2", z: 0.34 },
+        { ang: Math.PI * 0.64, len: 0.4, wid: 0.042, curve: -0.02, pal: "leaf", z: 0.38 },
+        { ang: Math.PI * 0.36, len: 0.4, wid: 0.042, curve: 0.02, pal: "leaf3", z: 0.38 },
+        { ang: Math.PI * 0.18, len: 0.6, wid: 0.052, curve: -0.05, pal: "leaf2", z: 0.34 },
+        { ang: Math.PI * 0.0, len: 0.48, wid: 0.046, curve: -0.06, pal: "leaf", z: 0.3 }
       ]
     });
     return pts;
@@ -581,12 +583,11 @@ var Flores = (function () {
   function escenaRosas(rng) {
     var pts = [];
     var flores = [
-      { x: -0.5, y: 0.2, s: 0.62, yaw: -0.35, pitch: 0.16, roll: 0.2, pal: "crimson", z: 0.1 },
-      { x: 0.52, y: 0.18, s: 0.6, yaw: 0.38, pitch: 0.14, roll: -0.3, pal: "pink", z: 0.12 },
-      { x: 0.0, y: 0.3, s: 0.52, yaw: 0.04, pitch: 0.22, roll: 0.5, pal: "blush", z: 0.08 },
-      { x: -0.24, y: 0.0, s: 0.72, yaw: -0.1, pitch: 0.02, roll: 0.1, pal: "red", z: 0.32 },
-      { x: 0.28, y: -0.02, s: 0.68, yaw: 0.16, pitch: 0.02, roll: -0.15, pal: "wine", z: 0.34 },
-      { x: 0.0, y: -0.32, s: 0.78, yaw: 0.0, pitch: -0.04, roll: 0.12, pal: "cream", z: 0.56 }
+      { x: -0.62, y: 0.28, s: 0.58, yaw: -0.12, pitch: 0.05, roll: 0.1, pal: "crimson", z: 0.12 },
+      { x: 0.66, y: 0.24, s: 0.55, yaw: 0.14, pitch: 0.04, roll: -0.12, pal: "pink", z: 0.14 },
+      { x: -0.28, y: 0.05, s: 0.64, yaw: -0.04, pitch: 0.02, roll: 0.08, pal: "red", z: 0.34 },
+      { x: 0.32, y: 0.0, s: 0.6, yaw: 0.06, pitch: 0.02, roll: -0.06, pal: "wine", z: 0.36 },
+      { x: 0.02, y: -0.48, s: 0.68, yaw: 0, pitch: 0, roll: 0.04, pal: "cream", z: 0.6 }
     ];
     for (var i = 0; i < flores.length; i++) addRosa(pts, flores[i], rng);
     addTallos(pts, flores.map(function (f) {
@@ -596,11 +597,10 @@ var Flores = (function () {
       x: 0,
       y: -0.9,
       hojas: [
-        { ang: Math.PI * 0.95, len: 0.42, wid: 0.08, curve: 0.08, pal: "leaf", z: 0.5 },
-        { ang: Math.PI * 0.76, len: 0.55, wid: 0.09, curve: 0.05, pal: "leaf2", z: 0.62 },
-        { ang: Math.PI * 0.55, len: 0.38, wid: 0.07, curve: -0.02, pal: "leaf3", z: 0.8 },
-        { ang: Math.PI * 0.28, len: 0.52, wid: 0.09, curve: -0.06, pal: "leaf2", z: 0.58 },
-        { ang: Math.PI * 0.08, len: 0.4, wid: 0.07, curve: -0.08, pal: "leaf", z: 0.48 }
+        { ang: Math.PI * 0.95, len: 0.48, wid: 0.05, curve: 0.06, pal: "leaf", z: 0.28 },
+        { ang: Math.PI * 0.75, len: 0.58, wid: 0.055, curve: 0.04, pal: "leaf2", z: 0.34 },
+        { ang: Math.PI * 0.28, len: 0.55, wid: 0.05, curve: -0.04, pal: "leaf2", z: 0.34 },
+        { ang: Math.PI * 0.08, len: 0.46, wid: 0.045, curve: -0.06, pal: "leaf", z: 0.28 }
       ]
     });
     return pts;
@@ -609,12 +609,12 @@ var Flores = (function () {
   function escenaTulipanes(rng) {
     var pts = [];
     var flores = [
-      { x: -0.7, y: -0.02, s: 1, h: 0.58, open: 0.7, yaw: -0.5, pitch: 0.05, roll: 0.1, pal: "gold", z: 0.12 },
-      { x: -0.32, y: 0.08, s: 1, h: 0.74, open: 0.82, yaw: -0.18, pitch: 0, pal: "pink", z: 0.22 },
-      { x: 0.05, y: 0.16, s: 1, h: 0.88, open: 0.76, yaw: 0.06, pitch: -0.04, pal: "red", z: 0.26 },
-      { x: 0.4, y: 0.05, s: 1, h: 0.7, open: 0.88, yaw: 0.28, pitch: 0.04, pal: "crimson", z: 0.24 },
-      { x: 0.72, y: -0.06, s: 1, h: 0.56, open: 0.64, yaw: 0.48, pitch: 0.08, pal: "lavender", z: 0.14 },
-      { x: -0.02, y: -0.2, s: 1, h: 0.66, open: 0.9, yaw: -0.04, pitch: 0.02, pal: "white", z: 0.48 }
+      { x: -0.95, y: -0.05, s: 1, h: 0.55, open: 0.72, yaw: -0.35, pitch: 0.04, roll: 0.1, pal: "gold", z: 0.12 },
+      { x: -0.48, y: 0.08, s: 1, h: 0.7, open: 0.8, yaw: -0.12, pitch: 0, pal: "pink", z: 0.22 },
+      { x: 0.02, y: 0.18, s: 1, h: 0.82, open: 0.74, yaw: 0.04, pitch: -0.02, pal: "red", z: 0.26 },
+      { x: 0.52, y: 0.06, s: 1, h: 0.66, open: 0.84, yaw: 0.16, pitch: 0.02, pal: "crimson", z: 0.24 },
+      { x: 0.98, y: -0.08, s: 1, h: 0.52, open: 0.66, yaw: 0.32, pitch: 0.05, pal: "lavender", z: 0.14 },
+      { x: 0.0, y: -0.28, s: 1, h: 0.6, open: 0.88, yaw: -0.02, pitch: 0.02, pal: "white", z: 0.5 }
     ];
     for (var i = 0; i < flores.length; i++) addTulipan(pts, flores[i], rng);
     addTallos(pts, flores, rng, -1.2, 0);
@@ -635,9 +635,9 @@ var Flores = (function () {
   function escenaGirasoles(rng) {
     var pts = [];
     var flores = [
-      { x: -0.62, y: 0.22, s: 0.7, yaw: -0.45, pitch: 0.18, roll: 0.1, pal: "gold", z: 0.1 },
-      { x: 0.66, y: 0.16, s: 0.64, yaw: 0.5, pitch: 0.14, roll: -0.2, pal: "lemon", z: 0.12 },
-      { x: 0.02, y: -0.12, s: 1.08, yaw: 0.02, pitch: -0.12, roll: 0.05, pal: "gold", z: 0.42 }
+      { x: -1.15, y: 0.28, s: 0.58, yaw: -0.28, pitch: 0.1, roll: 0.08, pal: "gold", z: 0.1 },
+      { x: 1.18, y: 0.22, s: 0.54, yaw: 0.3, pitch: 0.08, roll: -0.1, pal: "lemon", z: 0.12 },
+      { x: 0.02, y: -0.18, s: 0.92, yaw: 0, pitch: -0.08, roll: 0.04, pal: "gold", z: 0.45 }
     ];
     for (var i = 0; i < flores.length; i++) addGirasol(pts, flores[i], rng);
     addTallos(pts, flores.map(function (f) {
@@ -679,70 +679,51 @@ var Flores = (function () {
     var pts = [];
     var pals = ["red", "pink", "crimson", "blush", "magenta", "wine", "cream"];
     var poly = poligonoCorazon();
-    var muestras = 120;
+    var muestras = 90;
     for (var i = 0; i < muestras; i++) {
       var t = (i / muestras) * Math.PI * 2;
       var a = puntoCorazon(t);
-      var b = puntoCorazon(t + 0.012);
+      var b = puntoCorazon(t + 0.01);
       var tx = b.x - a.x, ty = b.y - a.y;
       var mag = Math.hypot(tx, ty) || 1;
       var nx = ty / mag, ny = -tx / mag;
       if (nx * a.x + ny * (a.y - 0.02) < 0) { nx = -nx; ny = -ny; }
       for (var k = 0; k < 2; k++) {
-        var x = a.x + nx * (k === 0 ? 0.02 : -0.08);
-        var y = a.y + ny * (k === 0 ? 0.02 : -0.08);
-        if (conFoto && x * x + (y - 0.06) * (y - 0.06) < 0.05) continue;
+        var x = a.x + nx * (k === 0 ? 0 : -0.07);
+        var y = a.y + ny * (k === 0 ? 0 : -0.07);
+        if (conFoto && x * x + (y - 0.06) * (y - 0.06) < 0.055) continue;
         addFlorChica(pts, {
           x: x,
           y: y,
-          s: k === 0 ? 1.15 : 0.85,
-          pal: pals[(i + k * 2) % pals.length],
-          rot: i * 0.8,
-          z: 0.45,
-          b: clamp(0.15 + (0.9 - y) * 0.4, 0.08, 0.95)
+          s: k === 0 ? 1.05 : 0.85,
+          pal: pals[(i + k) % pals.length],
+          rot: i * 0.65,
+          z: 0.42,
+          b: clamp(0.12 + (0.9 - y) * 0.4, 0.08, 0.95)
         }, rng);
       }
     }
-
-    for (var y = -1.12; y <= 1.12; y += 0.016) {
-      for (var x = -1.2; x <= 1.2; x += 0.016) {
-        if (!dentroDePoligono(x, y, poly)) continue;
-        if (conFoto && x * x + (y - 0.05) * (y - 0.05) < 0.05) continue;
-        var idx = Math.abs((x * 48) | 0) + Math.abs((y * 31) | 0);
-        push(
-          pts, x, y, 0.08,
-          pals[idx % pals.length],
-          3 + (idx % 3 === 0 ? 1 : 0),
-          clamp(0.2 + (0.95 - y) * 0.45, 0.05, 1),
-          rng,
-          SEMILLAS[idx % SEMILLAS.length]
-        );
-      }
-    }
-    for (var y2 = -1.05; y2 <= 1.0; y2 += 0.11) {
-      for (var x2 = -1.1; x2 <= 1.1; x2 += 0.11) {
+    for (var y2 = -0.95; y2 <= 0.85; y2 += 0.2) {
+      for (var x2 = -0.95; x2 <= 0.95; x2 += 0.2) {
         if (!dentroDePoligono(x2, y2, poly)) continue;
-        if (conFoto && x2 * x2 + (y2 - 0.05) * (y2 - 0.05) < 0.07) continue;
+        if (!dentroDePoligono(x2 + 0.08, y2, poly) || !dentroDePoligono(x2 - 0.08, y2, poly)) continue;
+        if (conFoto && x2 * x2 + (y2 - 0.06) * (y2 - 0.06) < 0.08) continue;
         addFlorChica(pts, {
           x: x2,
           y: y2,
-          s: 0.85,
-          pal: pals[Math.abs((x2 * 9 + y2 * 5) | 0) % pals.length],
-          rot: x2 * 5 + y2,
-          z: 0.28,
-          b: clamp(0.3 + (0.85 - y2) * 0.4, 0.1, 0.95)
+          s: 0.95,
+          pal: pals[Math.abs((x2 * 8 + y2 * 5) | 0) % pals.length],
+          rot: x2 * 4 + y2,
+          z: 0.22,
+          b: clamp(0.28 + (0.8 - y2) * 0.35, 0.1, 0.9)
         }, rng);
       }
     }
-
-    var acentos = [
-      { t: 0.5, s: 0.34, pal: "red" },
-      { t: Math.PI * 2 - 0.5, s: 0.34, pal: "pink" },
-      { t: Math.PI, s: 0.38, pal: "wine" }
-    ];
+    var acentos = [0.55, Math.PI * 2 - 0.55, Math.PI];
+    var acentoPal = ["red", "pink", "wine"];
     for (var q = 0; q < acentos.length; q++) {
-      var pt = puntoCorazon(acentos[q].t);
-      addRosa(pts, { x: pt.x, y: pt.y, s: acentos[q].s, z: 0.72, pal: acentos[q].pal, roll: q }, rng);
+      var pt = puntoCorazon(acentos[q]);
+      addFlorChica(pts, { x: pt.x, y: pt.y, s: 1.7, pal: acentoPal[q], rot: q, z: 0.62, b: 0.55 }, rng);
     }
 
     abanico(pts, rng, {
